@@ -1,7 +1,7 @@
 /*
  * MicroSD por SPI con FAT (FatFs + VFS de ESP-IDF); nunca formatea. Las rutas son relativas a la tarjeta.
  * Fuentes: ESP-IDF v6.1, "FAT Filesystem Support", "SD SPI Host Driver", "SD/SDIO/MMC Driver" y "SD Pull-up Requirements";
- * esquemático T-SIM7000G V1.6 (pines del slot).
+ * esquemático T-SIM7600X V1.2 (pines del slot; los mismos que en la T-SIM7000G V1.6).
  */
 
 #include <stdio.h>
@@ -18,7 +18,7 @@
 
 #include "tarjeta_sd.h"
 
-// Unico sitio con el hardware de la SD (T-SIM7000G, esquemático V1.6). Los pines no son los IO_MUX de ningún host SPI: van por la matriz GPIO.
+// Unico sitio con el hardware de la SD (T-SIM7600G, esquemático T-SIM7600X V1.2; mismos pines en la T-SIM7000G). Los pines no son los IO_MUX de ningún host SPI: van por la matriz GPIO.
 #define SD_SPI_HOST SPI3_HOST // VSPI; no SPI2, cuyos pines nativos incluyen GPIO12 (strapping)
 #define SD_PIN_MOSI 15        // GPIO de MOSI/CMD; en el DevKit era 23
 #define SD_PIN_MISO 2         // GPIO de MISO/DAT0 (strapping: sacar la SD para grabar); en el DevKit era 19

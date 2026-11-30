@@ -13,7 +13,7 @@
 #define TAM_LINEA_CSV 512 // bytes; línea que se escribe en la SD; criterio propio (375 B en el peor caso con NPK, OD y pH)
 #define TAM_RUTA_CSV 48 // bytes; ruta base del archivo (el caso más largo son ~30 caracteres); criterio propio
 
-#define TAM_TRAMA_JSON        768 // bytes; trama JSON enviada por HTTP; criterio propio, por debajo de los 1024 B de BODYLEN del módem
+#define TAM_TRAMA_JSON        768 // bytes; trama JSON enviada por HTTP; criterio propio (límite de AT+HTTPDATA del SIM7600 sin comprobar)
 
 // Valores de tx: los 1 a 8 son propios (por debajo de 100); 200 y siguientes son el código HTTP del servidor.
 // Viajan en la SD: solo se añaden al final, nunca se reordenan ni se reutilizan.
@@ -22,9 +22,9 @@
 #define TX_SIN_RED             2 // ni CEREG ni CGREG en stat 1 o 5
 #define TX_SIN_CONEXION        3 // modem_abrir_datos falla
 #define TX_MODEM_NO_CONTESTA   4 // timeout en un comando de lectura o configuración
-#define TX_SIN_SERVIDOR        5 // AT+SHCONN da ERROR o timeout
-#define TX_ERROR_MODEM         6 // ERROR del módem en el resto de la secuencia HTTP
-#define TX_SIN_RESPUESTA       7 // sin +SHREQ en MODEM_TIMEOUT_SHREQ_MS
+#define TX_SIN_SERVIDOR        5 // +HTTPACTION con 601, 603, 709, 712, 713, 714 o 717
+#define TX_ERROR_MODEM         6 // ERROR del módem en la secuencia HTTP, o +HTTPACTION con otro 6xx/7xx
+#define TX_SIN_RESPUESTA       7 // sin +HTTPACTION en MODEM_TIMEOUT_HTTPACTION_MS, o con 704, 705, 706, 718 o 720
 #define TX_TRAMA_NO_CABE       8 // registro_csv_json devuelve 0
 
 #define TX_HTTP_OK             200 // guardado, o ya estaba

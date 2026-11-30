@@ -22,7 +22,7 @@ const sensor_descrip TABLA_SENSORES[] = {
     {.slave_id = 1, .reg_H = 0x00, .reg_L = 0x1E, .num_registros = 3, .tipo = entero16, .num_valores = 3, .nombres_datos = {"nitrogeno", "fosforo", "potasio"}, .nombre_fuente = "NPK"},
 
     // OD sensor
-    //{.slave_id = 3, .reg_H = 0x00, .reg_L = 0x01, .num_registros = 4, .tipo = float32_CDAB, .num_valores = 2, .nombres_datos = {"od_medida", "temperatura"}, .nombre_fuente = "OD"},
+    //{.slave_id = 3, .reg_H = 0x00, .reg_L = 0x01, .num_registros = 4, .tipo = float32_CDAB, .num_valores = 2, .nombres_datos = {"oxigeno", "temperatura"}, .nombre_fuente = "OD"},
 
     // pH Sensor
     {.slave_id = 5, .reg_H = 0x00, .reg_L = 0x01, .num_registros = 4, .tipo = float32_CDAB, .num_valores = 2, .nombres_datos = {"ph", "temperatura"}, .nombre_fuente = "PH"},   

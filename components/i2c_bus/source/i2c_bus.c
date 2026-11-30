@@ -7,8 +7,8 @@
 
 #include "i2c_bus.h"
 
-#define I2C_SDA_IO  GPIO_NUM_21 // SDA; mismo GPIO en el DevKit y en la T-SIM7000G (esquemático V1.6)
-#define I2C_SCL_IO  GPIO_NUM_22 // SCL; mismo GPIO en el DevKit y en la T-SIM7000G (esquemático V1.6)
+#define I2C_SDA_IO  GPIO_NUM_21 // SDA; mismo GPIO en el DevKit, la T-SIM7000G (V1.6) y la T-SIM7600G (T-SIM7600X V1.2)
+#define I2C_SCL_IO  GPIO_NUM_22 // SCL; mismo GPIO en el DevKit, la T-SIM7000G (V1.6) y la T-SIM7600G (T-SIM7600X V1.2)
 #define PROBE_TIMEOUT_MS 10     // ms por dirección al sondear; criterio propio
 
 static const char *TAG = "I2C_bus";
@@ -27,7 +27,7 @@ esp_err_t i2c_bus_init(void){
         .i2c_port = I2C_NUM_0,
         .sda_io_num = I2C_SDA_IO, 
         .scl_io_num = I2C_SCL_IO, 
-        .flags.enable_internal_pullup = true, // la T-SIM7000G no monta pull-ups (R9/R10 NC); los externos están en los módulos del RTC y la OLED
+        .flags.enable_internal_pullup = true, // las dos LilyGo no montan pull-ups (R9/R10 NC); los externos están en los módulos del RTC y la OLED
     };
 
     // Reserva el puerto y devuelve el handle con el que luego se añaden los dispositivos
