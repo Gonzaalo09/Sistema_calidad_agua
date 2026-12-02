@@ -1,6 +1,6 @@
 /*
- * Módem SIM7000G por UART1: encendido/apagado con PWRKEY, comandos AT, registro, datos y HTTP (pila SH*).
- * Fuentes: SIM7000 Series AT Command Manual V1.06 (manual); SIM7000 Hardware Design V1.07 (HD, tablas 8 y 9);
+ * Módem SIM7600G por UART1: encendido/apagado con PWRKEY, comandos AT, registro, datos, HTTP, GNSS y CNTP.
+ * Fuentes: SIM7500/SIM7600 Series AT Command Manual V3.00 (manual); SIM7600G Hardware Design V1.00 (HD, 3.2.1 y 3.2.2);
  * ESP-IDF v6.1, "UART".
  */
 #include <string.h>
@@ -19,7 +19,7 @@
 
 #define MODEM_TROZO_LECTURA_MS 20 // ms por lectura del UART; el plazo total sigue siendo timeout_ms. Criterio propio (los comandos contestan en <= 20 ms)
 
-// Conversion de AT+CSQ a dBm (manual V1.06, 3.2.16): rssi 2..30 -> -110..-54 dBm
+// Conversion de AT+CSQ a dBm (manual V1.06 del SIM7000, 3.2.16; sin contrastar con V3.00): rssi 2..30 -> -110..-54 dBm
 #define CSQ_RSSI_MIN 2
 #define CSQ_RSSI_MAX 30
 #define CSQ_DBM_BASE (-114)   // dBm = CSQ_DBM_BASE + 2 * rssi
@@ -59,8 +59,8 @@ static modem_estado_t enviar_linea(const char *cmd)
 /**
  * @brief Espera una línea que contenga `texto` seguido de "\r\n", leyendo en trozos de MODEM_TROZO_LECTURA_MS.
  *
- * Nunca vacía el UART: lo que ya hubiera cuenta (la secuencia SHBODEXT -> cuerpo -> OK -> SHREQ -> +SHREQ lo
- * necesita). El eco queda dentro de la respuesta. `etiqueta` es el nombre con el que se registra el resultado
+ * Nunca vacía el UART: lo que ya hubiera cuenta (HTTPDATA -> DOWNLOAD -> cuerpo -> OK y HTTPACTION -> OK ->
+ * +HTTPACTION lo necesitan). El eco queda dentro de la respuesta. `etiqueta` es el nombre con el que se registra el resultado
  * en el log; NULL = silencioso (ni OK, ni ERROR, ni timeout).
  *
  * @return MODEM_OK (llegó `texto` y su "\r\n"), MODEM_ERROR (ERROR, +CME ERROR o +CMS ERROR; no cabe en resp;
@@ -406,7 +406,7 @@ modem_estado_t modem_encender(void)
 {
     uint32_t t0;
 
-    // PWRKEY conmuta: el mismo pulso enciende y apaga (HD tablas 8 y 9).
+    // PWRKEY conmuta: el mismo pulso enciende y apaga (HD 3.2.1 y 3.2.2).
     // El módem sobrevive a un reset del ESP32: primero se pregunta.
     if (modem_sondear_at(MODEM_SONDEOS_ENCENDIDO) == MODEM_OK)
     {
@@ -772,8 +772,8 @@ modem_estado_t modem_esperar_registro(uint32_t timeout_ms)
 
     while (1)
     {
-        lte = leer_stat("AT+CEREG?", "+CEREG:"); // registro LTE: Cat-M o NB-IoT
-        gsm = leer_stat("AT+CGREG?", "+CGREG:"); // registro de paquetes en GSM (CNMP=2)
+        lte = leer_stat("AT+CEREG?", "+CEREG:"); // registro LTE
+        gsm = leer_stat("AT+CGREG?", "+CGREG:"); // registro de paquetes en GSM o WCDMA
         transcurrido = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - t0;
 
         if ((lte != ultimo_lte) || (gsm != ultimo_gsm))
@@ -821,7 +821,7 @@ modem_estado_t modem_leer_red(modem_red_t *red)
 
     memset(red, 0, sizeof(*red)); // todo "sin dato"; dbm = MODEM_DBM_DESCONOCIDA
 
-    // Operador (3.2.9): +COPS: 0,0,"Claro",3
+    // Operador (V1.06, 3.2.9; sin contrastar con V3.00): +COPS: 0,0,"Claro",3
     est = consultar("AT+COPS?", "+COPS:", &d, true);
     if (est == MODEM_TIMEOUT)
     {
@@ -832,7 +832,7 @@ modem_estado_t modem_leer_red(modem_red_t *red)
         texto_entre_comillas(d, red->operador, sizeof(red->operador));
     }
 
-    // Tecnologia (5.2.21): +CPSI:( *AQUÍ )GSM,Online,...
+    // Tecnologia (V1.06, 5.2.21; sin contrastar con V3.00): +CPSI:( *AQUÍ )GSM,Online,...
     est = consultar("AT+CPSI?", "+CPSI:", &d, true);
     if (est == MODEM_TIMEOUT)
     {
@@ -861,7 +861,7 @@ modem_estado_t modem_leer_red(modem_red_t *red)
         // "NO SERVICE" u otro: se queda ""
     }
 
-    // Senal (3.2.16): +CSQ: 22,99
+    // Senal (V1.06, 3.2.16; sin contrastar con V3.00): +CSQ: 22,99
     est = consultar("AT+CSQ", "+CSQ:", &d, true);
     if (est == MODEM_TIMEOUT)
     {
@@ -953,7 +953,7 @@ modem_estado_t modem_gnss_esperar_fix(uint32_t timeout_ms, uint32_t *utc_out)
         // %*[^,] no acepta un campo vacío y sscanf se para antes de leer la fecha
         n = sscanf(p, "%*[^,],%*[^,],%*[^,],%*[^,],%2d%2d%2d,%2d%2d%2d", &t.tm_mday, &t.tm_mon,
                    &t.tm_year, &t.tm_hour, &t.tm_min, &t.tm_sec);
-        // n va a ser el número de campos leidos que en este caso tiene que ser 8 si ha avido fix
+        // Con fix se leen los 6 campos de fecha y hora
         if (n != 6)
         {
             continue;

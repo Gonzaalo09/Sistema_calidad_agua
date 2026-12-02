@@ -1,6 +1,6 @@
 /*
  * Tarea consumidora de cola_lecturas: envía cada ciclo por HTTP, lo guarda en la SD con el resultado (tx) y publica el estado.
- * Fuentes: SIM7000 Series AT Command Manual V1.06; especificación del servidor (documento de diseño del proyecto);
+ * Fuentes: SIM7500/SIM7600 Series AT Command Manual V3.00; especificación del servidor (documento de diseño del proyecto);
  * ESP-IDF v6.1, FreeRTOS (colas).
  */
 #include <stdio.h>
@@ -26,7 +26,7 @@
 
 #define MAX_ARCHIVOS_DIA 9 // archivos del dia: base, _2 .. _9 si cambian los sensores el mismo dia; criterio propio
 
-// SIM de Claro Perú: valores de selectra.com.pe (terceros, no Claro); confirmados en uso (CNACT? devuelve una IP)
+// SIM de Claro Perú: valores de selectra.com.pe (terceros, no Claro); confirmados en uso (el módem obtiene IP y el servidor contesta 200)
 #define APN_RED "claro.pe"
 #define USUARIO_APN "claro"
 #define CLAVE_APN "claro"
@@ -269,7 +269,7 @@ static int enviar_ciclo(const ciclo *lectura)
         return TX_SIN_SIM;
     }
 
-    // ¿Hay red? Se comprueba antes de activar datos: sin red, CNACT tardaria 85 s
+    // ¿Hay red? Se comprueba antes de activar datos: sin red, CGACT podría tardar MODEM_TIMEOUT_CGACT_MS (85 s)
     est = modem_esperar_registro(0);
     if (est == MODEM_TIMEOUT)
     {
