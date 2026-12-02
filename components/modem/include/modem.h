@@ -16,7 +16,7 @@
 #define MODEM_BAUDIOS 115200 // baudios; el autobaud admite 9600-115200, se conecta a 115200 automaticamente
 
 // Dimensionamiento de memoria
-#define MODEM_UART_RX_BUF_SIZE 1024 // bytes; uart_driver_install exige más de 128. Margen para respuestas largas
+#define MODEM_UART_RX_BUF_SIZE 2048 // bytes; uart_driver_install exige más de 128. Dos trozos de 1024 B de AT+HTTPREAD: a 115200 baudios, 1024 B tardan ~89 ms en llegar
 #define MODEM_TAM_RESPUESTA 256     // bytes; margen holgado para respuestas extensas como AT+CGMR o AT+CPSI?
 
 // Tiempos de Secuencia de Encendido (SIM7600G Hardware Design V1.00, 3.2.1)
@@ -48,6 +48,7 @@
 #define MODEM_TIMEOUT_HTTPACTION_MS 90000    // ms; 40 + 30 + 10 de RECVTO + 10 de margen
 #define MODEM_TIMEOUT_HTTPINIT_MS 120000     // ms; máximo del manual V3.00, 13.2.1
 #define MODEM_HTTPDATA_TIEMPO 1000           // tiempo máximo para enviar el cuerpo; manual V3.00, 13.2.7 (rango 10-65535)
+#define MODEM_TIMEOUT_HTTPREAD_MS 120000     // ms; tiempo máximo de respuesta de AT+HTTPREAD (manual V3.00, 13.2.6)
 
 // Tamaños de los textos de modem_red_t, ajustados a la pantalla
 #define MODEM_TAM_OPERADOR 11   // 10 visibles + '\0' (paso 5.5); se trunca aquí
@@ -131,6 +132,40 @@ modem_estado_t modem_abrir_datos(const char *apn, const char *usuario, const cha
  *         ERROR del módem o +SHREQ ilegible) o MODEM_TIMEOUT.
  */
 modem_estado_t modem_http_post(const char *dominio, const char *ruta, const char *cuerpo, size_t len, int *codigo_out, modem_paso_t *paso_out);
+
+/**
+ * @brief Lanza un GET (HTTPINIT, HTTPPARA y HTTPACTION=0) y espera el aviso +HTTPACTION. No cierra la sesión.
+ *
+ * El módulo guarda el cuerpo de la respuesta: se lee con modem_http_leer. El llamante cierra siempre con
+ * modem_http_terminar, haya ido bien o mal.
+ *
+ * @param url         URL completa ("http://dominio/ruta").
+ * @param timeout_ms  Espera máxima del aviso +HTTPACTION: el módulo descarga el cuerpo entero antes de avisar.
+ * @param[out] codigo_out  Código de +HTTPACTION (HTTP, o 6xx/7xx del módulo); 0 si no llegó.
+ * @param[out] datalen_out Bytes del cuerpo guardados en el módulo; 0 si no llegó.
+ * @return MODEM_OK (hay código y longitud), MODEM_ERROR (punteros nulos, URL que no cabe, ERROR del módem o
+ *         aviso ilegible) o MODEM_TIMEOUT.
+ */
+modem_estado_t modem_http_get(const char *url, uint32_t timeout_ms, int *codigo_out, uint32_t *datalen_out);
+
+/**
+ * @brief Lee un trozo del cuerpo de la última respuesta HTTP (AT+HTTPREAD=<offset>,<tam>), en binario.
+ *
+ * Bloquea hasta MODEM_TIMEOUT_HTTPREAD_MS. Si quedan menos de tam bytes, devuelve los que haya.
+ *
+ * @param offset           Posición del primer byte dentro del cuerpo.
+ * @param[out] buf         Destino, de tam bytes.
+ * @param[out] leidos_out  Bytes copiados a buf; 0 si no se devuelve MODEM_OK.
+ * @return MODEM_OK (la respuesta llegó entera, hasta "+HTTPREAD: 0"), MODEM_ERROR (punteros nulos, ERROR del
+ *         módem, más datos de los pedidos o fallo del UART) o MODEM_TIMEOUT.
+ */
+modem_estado_t modem_http_leer(uint32_t offset, uint8_t *buf, size_t tam, size_t *leidos_out);
+
+/**
+ * @brief Cierra la sesión HTTP (AT+HTTPTERM).
+ * @return MODEM_OK, MODEM_ERROR (no había sesión abierta) o MODEM_TIMEOUT.
+ */
+modem_estado_t modem_http_terminar(void);
 
 /**
  * @brief Envía "AT" hasta que el módem contesta OK.

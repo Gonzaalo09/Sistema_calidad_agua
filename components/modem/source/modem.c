@@ -15,6 +15,7 @@
 #include "esp_log.h"
 
 #include "modem.h"
+#include "modem_http_parse.h"
 
 #define MODEM_TROZO_LECTURA_MS 20 // ms por lectura del UART; el plazo total sigue siendo timeout_ms. Criterio propio (los comandos contestan en <= 20 ms)
 
@@ -647,6 +648,119 @@ modem_estado_t modem_http_post(const char *dominio, const char *ruta, const char
 
     return est;
 }
+
+modem_estado_t modem_http_get(const char *url, uint32_t timeout_ms, int *codigo_out, uint32_t *datalen_out)
+{
+    static const char *const CMD_PARAM[] = {
+        "AT+HTTPPARA=\"CONNECTTO\"," MODEM_HTTP_CONNECTTO_S,
+        "AT+HTTPPARA=\"RESPTO\"," MODEM_HTTP_RESPTO_S,
+    };
+    static char resp[MODEM_TAM_RESPUESTA];
+    static char cmd[MODEM_TAM_COMANDO];
+    modem_estado_t est;
+
+    if ((url == NULL) || (codigo_out == NULL) || (datalen_out == NULL))
+    {
+        return MODEM_ERROR;
+    }
+    *codigo_out = 0;
+    *datalen_out = 0;
+
+    // Por si quedó abierta (reset del ESP32 a mitad de una descarga con el módem encendido). Lo normal es que devuelva ERROR
+    ejecutar("AT+HTTPTERM", resp, sizeof(resp), MODEM_TIMEOUT_COMANDO_MS, false);
+
+    est = ejecutar("AT+HTTPINIT", resp, sizeof(resp), MODEM_TIMEOUT_HTTPINIT_MS, true);
+
+    if (est == MODEM_OK)
+    {
+        // Si la URL no cabe se aborta: truncada pediría otro archivo
+        if (snprintf(cmd, sizeof(cmd), "AT+HTTPPARA=\"URL\",\"%s\"", url) >= (int)sizeof(cmd))
+        {
+            est = MODEM_ERROR;
+        }
+        else
+        {
+            est = ejecutar(cmd, resp, sizeof(resp), MODEM_TIMEOUT_COMANDO_MS, true);
+        }
+    }
+
+    for (size_t i = 0; (est == MODEM_OK) && (i < sizeof(CMD_PARAM) / sizeof(CMD_PARAM[0])); i++)
+    {
+        est = ejecutar(CMD_PARAM[i], resp, sizeof(resp), MODEM_TIMEOUT_COMANDO_MS, true);
+    }
+
+    if (est == MODEM_OK)
+    {
+        est = enviar_linea("AT+HTTPACTION=0");
+    }
+    if (est == MODEM_OK)
+    {
+        // El OK llega antes y queda en resp; el resultado viene después: +HTTPACTION: 0,<código>,<longitud>
+        est = esperar("+HTTPACTION:", resp, sizeof(resp), timeout_ms, "HTTPACTION");
+    }
+    if ((est == MODEM_OK) && !modem_parse_httpaction(resp, codigo_out, datalen_out))
+    {
+        est = MODEM_ERROR;
+    }
+
+    return est;
+}
+
+modem_estado_t modem_http_leer(uint32_t offset, uint8_t *buf, size_t tam, size_t *leidos_out)
+{
+    static char cmd[MODEM_TAM_COMANDO];
+    uint8_t rx[64]; // bytes por lectura del UART; criterio propio: a 115200 baudios se llena en ~6 ms
+    modem_httpread_t lector;
+    modem_httpread_res_t res;
+    int n;
+    uint32_t t0 = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);
+
+    if ((buf == NULL) || (leidos_out == NULL))
+    {
+        return MODEM_ERROR;
+    }
+    *leidos_out = 0;
+
+    snprintf(cmd, sizeof(cmd), "AT+HTTPREAD=%lu,%u", (unsigned long)offset, (unsigned)tam);
+    if (enviar_linea(cmd) != MODEM_OK)
+    {
+        return MODEM_ERROR;
+    }
+
+    // No se usa esperar(): busca "OK" y "ERROR" como texto, y un binario puede contenerlos
+    modem_httpread_iniciar(&lector, buf, tam);
+    while (((uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS) - t0) < MODEM_TIMEOUT_HTTPREAD_MS)
+    {
+        n = uart_read_bytes(UART_NUM_1, rx, sizeof(rx), pdMS_TO_TICKS(MODEM_TROZO_LECTURA_MS));
+        if (n < 0)
+        {
+            return MODEM_ERROR;
+        }
+
+        res = modem_httpread_alimentar(&lector, rx, (size_t)n);
+        if (res == MODEM_HTTPREAD_FIN)
+        {
+            *leidos_out = lector.leidos;
+            return MODEM_OK;
+        }
+        if (res == MODEM_HTTPREAD_ERROR)
+        {
+            ESP_LOGW(TAG, "%s -> ERROR del modem o mas datos de los pedidos", cmd);
+            return MODEM_ERROR;
+        }
+    }
+
+    ESP_LOGW(TAG, "timeout de %s con %u B recibidos", cmd, (unsigned)lector.leidos);
+    return MODEM_TIMEOUT;
+}
+
+modem_estado_t modem_http_terminar(void)
+{
+    static char resp[MODEM_TAM_RESPUESTA];
+
+    return ejecutar("AT+HTTPTERM", resp, sizeof(resp), MODEM_TIMEOUT_COMANDO_MS, true);
+}
+
 modem_estado_t modem_esperar_registro(uint32_t timeout_ms)
 {
     uint32_t t0 = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);

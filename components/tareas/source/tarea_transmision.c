@@ -22,6 +22,7 @@
 #include "modem.h"
 #include "tiempo.h"
 #include "tarea_pantalla.h"
+#include "ota.h"
 
 #define MAX_ARCHIVOS_DIA 9 // archivos del dia: base, _2 .. _9 si cambian los sensores el mismo dia; criterio propio
 
@@ -436,6 +437,14 @@ void tarea_transmision(void *parametros)
         {
             sd_estado_t est = guardar_en_sd(&lectura, cabecera, tx);
             publicar_sd(est, lectura.ts);
+        }
+
+        // Después de la SD y antes de cualquier sueño o reinicio: al despertar de deep sleep, el bootloader revierte una imagen sin confirmar
+        ota_confirmar(tx);
+        // Solo con el envío correcto: hay red y servidor, y la imagen en ejecución ya está confirmada
+        if (tx == TX_HTTP_OK)
+        {
+            ota_actualizar();
         }
         /** Prueba de apagado y encendido del modem(cambiar en tarea_polling.h el PERIODO_MUESTREO_MS A 120000 )
         uint32_t t0 = (uint32_t)(xTaskGetTickCount() * portTICK_PERIOD_MS);

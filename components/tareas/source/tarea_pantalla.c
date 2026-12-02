@@ -208,7 +208,7 @@ static void pintar_sd(void)
 
     if (e.codigo == ESTADO_OK)
     {
-        snprintf(linea, sizeof(linea), "SD OK, guardado %s", hora);
+        snprintf(linea, sizeof(linea), "SD OK, PRUEBA%s", hora);
         pantalla_oled_texto(6, linea);
         return;
     }
