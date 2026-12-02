@@ -21,11 +21,11 @@ de bajo consumo: el nodo duerme entre ciclos (deep sleep) y mide en los
 múltiplos del periodo de UTC (rejilla). Validado en banco con la
 T-SIM7000G y, tras la migración, con la T-SIM7600G (envío HTTP, hora por GNSS
 y por CNTP, y ciclo en deep sleep). Lo que aún no se ha probado con la
-7600G está en \"Limitaciones conocidas\". Pendiente, en este orden:
+7600G está en "Limitaciones conocidas". Pendiente, en este orden:
 presupuesto de energía solar, enlace LoRa y sincronización de la hora entre
 nodos. La actualización remota del firmware (OTA) está probada en banco en la
-rama `ota-prueba` y no está integrada en `main` (ver \"Actualización remota
-del firmware (OTA)\").
+rama `ota-prueba` y no está integrada en `main` (ver "Actualización remota
+del firmware (OTA)").
 
 ## Despliegue previsto (en desarrollo, no implementado)
 
@@ -90,7 +90,7 @@ revisar a mano los pines.
 | Módem (T-SIM7000G, rama `t-sim7000g`) | SIM7000G por UART1 a 115200: TX del ESP32=GPIO27, RX=GPIO26; encendido (PWRKEY) por GPIO4. No conectar nada a los pines 4 y 25 del header. Hace falta SIM con datos y antena conectada. Para la hora por GNSS, antena GNSS activa en su conector |
 | Bus I2C | I2C_NUM_0, SDA=GPIO21, SCL=GPIO22 (igual en las dos placas) |
 | RTC | DS3231 (0x68) con pila CR2032, 3,3 V. EEPROM 24C32 del módulo en 0x57 |
-| OLED | SSD1306 128×64 de 0,96\" (0x3C), 3,3 V |
+| OLED | SSD1306 128×64 de 0,96" (0x3C), 3,3 V |
 | Sensores | NPK (JXCT JXBS-3001-NPK-RS, mg/kg), oxígeno disuelto (REMOND, mg/L) y pH (REMOND). 12 V comunes de una fuente externa, GND común con la placa |
 | MicroSD | Slot de la placa: CS=GPIO13, SCK=GPIO14, MOSI=GPIO15, MISO=GPIO2. El módulo externo no se usa. Los pines `SCLK`/`MISO`/`MOSI`/`CS` del header (18/19/23/5) **no** son el slot |
 
@@ -130,7 +130,7 @@ tarea_polling (5) ──cola_lecturas (1 elemento por ciclo)──> tarea_transm
 ```
 
 `cola_lecturas` tiene un único consumidor, y las tres tareas existen en
-los dos modos de funcionamiento (ver \"Ciclo y gestión de energía\"). Cada elemento es un ciclo
+los dos modos de funcionamiento (ver "Ciclo y gestión de energía"). Cada elemento es un ciclo
 completo de medida: la hora, el número `seq` y, por cada sensor, su estado
 y sus valores (o ninguno si falló). Los demás lectores usan
 `estado_sistema`, una tabla compartida protegida con mutex en la que cada
@@ -150,7 +150,7 @@ sleep (el mutex no: se crea en cada arranque).
 | `modem` | SIM7600G por comandos AT sobre UART1: encender, apagar (`AT+CPOF`), comprobar la SIM, esperar el registro en la red, abrir la conexión de datos (`CGDCONT`, `CGAUTH`), hacer un POST HTTP (`HTTPINIT`, `HTTPPARA`, `HTTPDATA`, `HTTPACTION`; devuelve el código del servidor o en qué paso falló), leer los datos de la red (operador, tecnología, señal, IP) y obtener la hora UTC por GNSS (`AT+CGPS`) o por CNTP (con `AT+CCLK`). Todo lo que habla AT está aquí |
 | `i2c_bus` | Dueño único del bus I2C; cada chip registra su propio dispositivo |
 | `RTC` | Driver propio del DS3231 en tres capas, siempre en UTC |
-| `tiempo` | Decide si la hora del RTC es fiable y calcula el timestamp del país (`tiempo_ts_pais`); decide cuándo sincronizar y con qué fuente (GNSS o CNTP) y escribe el RTC (`tiempo_sincronizar`); espera la marca de la rejilla al despertar (`tiempo_esperar_marca`) y calcula cuánto dormir (`tiempo_segundos_hasta_despertar`). Ver \"Hora y sincronización\" y \"Ciclo y gestión de energía\" |
+| `tiempo` | Decide si la hora del RTC es fiable y calcula el timestamp del país (`tiempo_ts_pais`); decide cuándo sincronizar y con qué fuente (GNSS o CNTP) y escribe el RTC (`tiempo_sincronizar`); espera la marca de la rejilla al despertar (`tiempo_esperar_marca`) y calcula cuánto dormir (`tiempo_segundos_hasta_despertar`). Ver "Hora y sincronización" y "Ciclo y gestión de energía" |
 | `pantalla_oled` | Driver del SSD1306 sobre U8g2: callbacks de I2C y esperas, y primitivas de dibujo por líneas |
 | `u8g2` | Librería de terceros (olikraus, BSD), copiada al repo para poder compilar sin internet |
 | `estado_sistema` | Tabla de estado por fuente, con mutex, y registro de la red, en RTC slow memory. Usa tipos propios: no depende de ningún driver |
@@ -208,9 +208,9 @@ Cada línea es un ciclo de medida. Columnas, en orden:
 | `ts` | La misma hora en segundos desde 1970 (0 sin hora fiable) |
 | `nodo` | ID del nodo |
 | `seq` | Número de ciclo: nunca se repite en un nodo. Un hueco es un ciclo que no llegó a la tarjeta |
-| `rtc` | Estado de la hora: `1` válida, `10` caducada (se usa, pero sin la exactitud garantizada), `9` no fiable (aún sin sincronizar), `4` el RTC no contesta. Ver \"Hora y sincronización\" |
+| `rtc` | Estado de la hora: `1` válida, `10` caducada (se usa, pero sin la exactitud garantizada), `9` no fiable (aún sin sincronizar), `4` el RTC no contesta. Ver "Hora y sincronización" |
 | `<sensor>_est` | Código de estado del sensor, y a continuación una columna por magnitud (`NPK_Nitrogeno`…). Si el sensor falló, sus valores quedan vacíos |
-| `tx` | Resultado del envío de ese ciclo: código HTTP del servidor (`200` = guardado) o un código propio del nodo menor que 100. Ver \"Transmisión de datos\" |
+| `tx` | Resultado del envío de ese ciclo: código HTTP del servidor (`200` = guardado) o un código propio del nodo menor que 100. Ver "Transmisión de datos" |
 
 **`ts` no siempre cae en la rejilla.** Lo normal es :00, :10, :20…, pero
 hay tres excepciones: el primer ciclo tras encender o reiniciar el nodo
@@ -222,7 +222,7 @@ hueco: `seq` cuenta medidas, no marcas.
 Abrir en Excel: **Datos → Desde texto/CSV**, delimitador **punto y coma**.
 Los decimales van con **punto**: si Excel está en español y convierte
 `17.298` en `17298` o lo deja como texto, hay que indicar el punto como
-separador decimal (en \"Transformar datos\", cambiar el tipo de esas columnas
+separador decimal (en "Transformar datos", cambiar el tipo de esas columnas
 usando la configuración regional Inglés (Estados Unidos)).
 
 #### Uso de la tarjeta
@@ -445,10 +445,10 @@ despertares. Al terminar, dejarlo todo como estaba.
 
 **Estado: probada en banco, no integrada en `main`.** Se probó el 17/11/2026
 con la T-SIM7600G (`9441F4`) por LTE de Claro. El código está en la rama
-`ota-prueba`, que parte del commit `29c87a5` (`main` a esa fecha) y no de su
-punta actual: es un archivo de la prueba, no una rama para fusionar tal cual.
-Integrarla es una decisión pendiente: hasta entonces `main` se actualiza solo
-por cable.
+`ota-prueba`, que parte del commit `29c87a5` (`main` a esa fecha) y se
+actualizó con `main` el 02/12/2026: es la prueba de viabilidad, no una rama
+para fusionar en `main` sin decidir antes la integración. Hasta entonces
+`main` se actualiza solo por cable.
 
 | Escenario probado | Resultado |
 |---|---|
@@ -482,8 +482,8 @@ por cable.
   de desplegar**. Un nodo desplegado con la tabla actual no podrá recibir
   nunca una OTA, así que la decisión hay que tomarla antes de grabar los nodos
   del despliegue.
-- Cambia la fila \"Partition Table\" de la tabla de menuconfig (hoy \"No
-  cambiar\") y se activa el rollback. Nunca activar *anti-rollback* ni nada
+- Cambia la fila "Partition Table" de la tabla de menuconfig (en `main`,
+  "No cambiar") y se activa el rollback. Nunca activar *anti-rollback* ni nada
   de *Security features*: queman eFuses.
 - Solo tiene sentido para los dos gateways (los nodos hijo no llevan SIM).
 - **Nunca `idf.py erase-flash` en un nodo desplegado**: reiniciaría `seq` y la
@@ -506,7 +506,7 @@ puerto COM, y sin puerto COM no se puede grabar ni ver el log.
 
 | Revisión de la T-SIM7000G | Chip puente | Driver |
 |---|---|---|
-| V1.6 (serigrafía \"20-4-15\") | CP2104 (Silicon Labs) | *CP210x Universal Windows Driver*, de la web de Silicon Labs |
+| V1.6 (serigrafía "20-4-15") | CP2104 (Silicon Labs) | *CP210x Universal Windows Driver*, de la web de Silicon Labs |
 | Revisiones posteriores | CH9102 (WCH) | *CH343SER*, de la web de WCH |
 
 El chip puente de la T-SIM7600G no está comprobado aquí: si Windows no crea
@@ -518,8 +518,8 @@ instalar su driver.
    la ve. LilyGo desaconseja los cables USB-C a USB-C.
 2. Abrir el **Administrador de dispositivos** de Windows y desplegar
    **Puertos (COM y LPT)**.
-   - Si aparece \"Silicon Labs CP210x USB to UART Bridge (COMx)\" o
-     \"USB-Enhanced-SERIAL CH9102 (COMx)\", el driver ya está: ir al
+   - Si aparece "Silicon Labs CP210x USB to UART Bridge (COMx)" o
+     "USB-Enhanced-SERIAL CH9102 (COMx)", el driver ya está: ir al
      paso 4.
    - Si no aparece, desplegar **Otros dispositivos**. Si la placa está
      ahí con un triángulo amarillo, falta el driver: paso 3.
@@ -537,8 +537,8 @@ se conecta la placa en otro puerto USB.
 
 ## Preparar un nodo antes de llevarlo al campo
 
-En los comandos, `COMx` es el puerto de la placa (ver \"Conectar la placa
-al ordenador\").
+En los comandos, `COMx` es el puerto de la placa (ver "Conectar la placa
+al ordenador").
 
 1. **Sacar la microSD**, **borrar la memoria del ESP32 y
    grabar el firmware definitivo**, para que el contador de ciclos `seq`
@@ -552,8 +552,8 @@ al ordenador\").
    del nodo (viene del chip). Sí borra las marcas de sincronización, así
    que el nodo vuelve a sincronizar la hora en su primer arranque.
 2. **Primer arranque, con la antena GNSS y la de red puestas y a cielo
-   abierto**: el nodo pone en hora el RTC solo (ver \"Hora y
-   sincronización\"). Las primeras medidas, hasta que termine, salen sin
+   abierto**: el nodo pone en hora el RTC solo (ver "Hora y
+   sincronización"). Las primeras medidas, hasta que termine, salen sin
    hora (`-- SIN HORA --` en pantalla). No hace falta ponerlo en hora a
    mano.
 3. **Apuntar el ID del nodo** en una etiqueta pegada a la caja. Sale al
@@ -566,7 +566,7 @@ al ordenador\").
 5. **Dar de alta el nodo en la plataforma del servidor** con su ID. Si no,
    el servidor responde 403 (`NODO DESACTIVADO` en pantalla).
 6. Si el nodo va a **otro país que no sea Perú**, hacer antes los cambios
-   de \"Desplegar en otro país\".
+   de "Desplegar en otro país".
 
 **Una vez desplegado, no volver a usar `erase-flash` en ese nodo**: el
 contador `seq` volvería a 1 y el servidor recibiría números repetidos.
@@ -596,7 +596,7 @@ esos países hace falta un cambio de diseño en el firmware, todavía no
 hecho.
 
 Después de cambiar el firmware, grabar con `idf.py -p COMx flash`. Si el
-nodo es nuevo, seguir \"Preparar un nodo antes de llevarlo al campo\"
+nodo es nuevo, seguir "Preparar un nodo antes de llevarlo al campo"
 completo.
 
 ## Diagnóstico en pantalla
@@ -656,8 +656,8 @@ Estado de la hora (primera línea y la siguiente de la página 1):
 El RTC y cualquier referencia externa (GNSS, NTP) trabajan siempre en UTC.
 El timestamp de cada medida es UTC + `OFFSET_PAIS_S`, es decir, la hora
 local del país de despliegue, como `uint32_t` en segundos desde 1970.
-Perú: −5 h, sin horario de verano. Para otro país, ver \"Desplegar en
-otro país\".
+Perú: −5 h, sin horario de verano. Para otro país, ver "Desplegar en
+otro país".
 
 ### Hora y sincronización
 
@@ -707,8 +707,8 @@ ciclo siguiente. Si el acuse no llega, el nodo mide igual y sigue con su
 DS3231.
 
 Los ciclos de todos los nodos empiezan en múltiplos del periodo de UTC
-(rejilla común, ya implementada en el gateway; ver \"Ciclo y gestión de
-energía\"): el nodo despierta antes, espera a ese segundo en su DS3231 y
+(rejilla común, ya implementada en el gateway; ver "Ciclo y gestión de
+energía"): el nodo despierta antes, espera a ese segundo en su DS3231 y
 entonces mide. Así el sello de tiempo de un mismo ciclo coincide
 entre nodos aunque sus relojes tengan diferencias de menos de un segundo.
 
@@ -744,17 +744,17 @@ necesita el nodo y por qué.
 
 menuconfig se abre en el ordenador, **sin la placa conectada**: edita
 `sdkconfig`, y los cambios llegan a la placa al compilar y grabar.
-Se abre con `idf.py menuconfig` (o el icono de engranaje \"SDK
-Configuration Editor\" de la extensión ESP-IDF). Se navega con las flechas,
+Se abre con `idf.py menuconfig` (o el icono de engranaje "SDK
+Configuration Editor" de la extensión ESP-IDF). Se navega con las flechas,
 `S` guarda y `Q` sale. Después, `idf.py build`.
 
 | Opción (ruta en menuconfig) | Valor | Por qué |
 |---|---|---|
 | Serial flasher config → Flash size | **4 MB** | Es la flash real del ESP32-WROVER-B (T-SIM7000G). La unidad `9441F4` de la T-SIM7600G (WROVER-E) tiene 16 MB: el firmware se compila para 4 MB y ESP-IDF avisa al arrancar, sin efecto. Con 2 MB el firmware funciona, pero ESP-IDF avisa al arrancar y solo usa la mitad |
-| Partition Table | **No cambiar** | Si se mueve la partición `nvs`, el nodo pierde el contador `seq`. La rama `ota-prueba` la cambia para la OTA (ver \"Actualización remota del firmware (OTA)\") |
+| Partition Table | **No cambiar** | Si se mueve la partición `nvs`, el nodo pierde el contador `seq`. La rama `ota-prueba` la cambia para la OTA (ver "Actualización remota del firmware (OTA)") |
 | Component config → Hardware Settings → Chip revision → Minimum Supported ESP32 Revision | **Rev v0.0** (por defecto) | Hay placas con chips de revisión antigua (v1.0) y moderna (v3.1). Con el mínimo en v0.0 el firmware arranca en todas; con un mínimo mayor que el del chip (p. ej. v3.0 en una placa v1.0), el bootloader se niega a arrancar (`Image requires chip rev >= v3.0`) |
 | Component config → ESP PSRAM → Support for external, SPI-connected RAM | **Desactivada** (por defecto) | El firmware no necesita la RAM externa. Pendiente de decisión definitiva |
-| Component config → FAT Filesystem support → Long filename support | **Activada** (cualquier modo salvo \"No long filenames\") | Los archivos de la SD tienen nombres largos (`125010_2026-09-29.csv`). Sin esto no se pueden crear |
+| Component config → FAT Filesystem support → Long filename support | **Activada** (cualquier modo salvo "No long filenames") | Los archivos de la SD tienen nombres largos (`125010_2026-09-29.csv`). Sin esto no se pueden crear |
 
 Si la placa no entra en modo de grabación (y la microSD ya está
 fuera): unir IO0 con GND con un cable, pulsar RST, soltarlo, quitar el
@@ -776,10 +776,10 @@ no escribe nada en el RTC al arrancar, las medidas salen con `rtc` = 9 y
 - El periodo definitivo no está decidido (menor de 1 h; 600 s provisional
   para el despliegue y 180 s en el código de las pruebas con la T-SIM7600G).
   Con periodos largos, el margen de despertar de 15 s puede
-  quedarse corto por la deriva del oscilador RC (ver \"Ciclo y gestión de
-  energía\").
+  quedarse corto por la deriva del oscilador RC (ver "Ciclo y gestión de
+  energía").
 - Deep sleep validado en banco con las dos placas, alimentado por USB.
-  Consumo medido (ver \"Tiempos y consumo\"). Sin medir: presupuesto solar,
+  Consumo medido (ver "Tiempos y consumo"). Sin medir: presupuesto solar,
   el consumo del GNSS y los sensores tras despertar (NPK y pH no estaban
   conectados).
 - La hora tiene resolución de 1 s. Con GNSS el error frente a UTC es de
@@ -793,8 +793,8 @@ no escribe nada en el RTC al arrancar, las medidas salen con `rtc` = 9 y
 - Transmisión: sin seguridad (HTTP sin clave ni cifrado) y el reenvío de
   lo que falle no está hecho.
 - Sin actualización remota en `main`: cada cambio de firmware exige grabar por
-  cable. La OTA está probada en la rama `ota-prueba` (ver \"Actualización
-  remota del firmware (OTA)\"). Un nodo grabado con la tabla de particiones
+  cable. La OTA está probada en la rama `ota-prueba` (ver "Actualización
+  remota del firmware (OTA)"). Un nodo grabado con la tabla de particiones
   actual no podrá recibirla nunca.
 - La T-SIM7000G se registra en GSM donde no hay LTE-M (todos los sitios
   probados), con picos de 2 A. La T-SIM7600G se registró en LTE en el banco;
@@ -806,7 +806,7 @@ no escribe nada en el RTC al arrancar, las medidas salen con `rtc` = 9 y
   colgado ni usa el pin STATUS, así que el pulso de encendido siguiente
   podría apagarlo.
 - El desfase horario es fijo: el nodo no sirve tal cual en países con
-  horario de verano (ver \"Desplegar en otro país\").
+  horario de verano (ver "Desplegar en otro país").
 - Conexión de datos de la SIM7600G: el APN se busca con `strstr` en la
   respuesta de `AT+CGDCONT?`, que recorre todos los contextos y acepta
   coincidencias parciales, así que el contexto 1 podría conservar un APN
