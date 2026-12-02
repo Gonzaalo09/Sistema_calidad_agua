@@ -23,7 +23,9 @@ T-SIM7000G y, tras la migración, con la T-SIM7600G (envío HTTP, hora por GNSS
 y por CNTP, y ciclo en deep sleep). Lo que aún no se ha probado con la
 7600G está en \"Limitaciones conocidas\". Pendiente, en este orden:
 presupuesto de energía solar, enlace LoRa y sincronización de la hora entre
-nodos.
+nodos. La actualización remota del firmware (OTA) está probada en banco en la
+rama `ota-prueba` y no está integrada en `main` (ver \"Actualización remota
+del firmware (OTA)\").
 
 ## Despliegue previsto (en desarrollo, no implementado)
 
@@ -439,6 +441,63 @@ despertares. Al terminar, dejarlo todo como estaba.
 | 2 | Duerme 30 s de más | En el despertar siguiente, `despertar tarde: ~15 s` |
 | 3 | Simula que no hay hora válida | En el despertar siguiente, `Sin marca: ciclo inmediato` |
 
+## Actualización remota del firmware (OTA)
+
+**Estado: probada en banco, no integrada en `main`.** Se probó el 17/11/2026
+con la T-SIM7600G (`9441F4`) por LTE de Claro. El código está en la rama
+`ota-prueba`, que parte del commit `29c87a5` (`main` a esa fecha) y no de su
+punta actual: es un archivo de la prueba, no una rama para fusionar tal cual.
+Integrarla es una decisión pendiente: hasta entonces `main` se actualiza solo
+por cable.
+
+| Escenario probado | Resultado |
+|---|---|
+| Versión instalada por cable, `version.txt` igual | Consulta correcta; no descarga |
+| Actualización por red (versiones 3 y 5) | 393 232 B grabados, reinicio y confirmación con HTTP 200 |
+| Versión con la ruta del servidor errónea (404) | Se revierte sola y no la reintenta |
+| Varios despertares tras actualizar | La versión confirmada se mantiene |
+
+`seq` no se perdió en las pruebas (292 → 314).
+
+**Cómo funciona en la rama de prueba:**
+
+- El servidor publica `version.txt` (un entero) y `firmware.bin`. El nodo
+  pregunta en cada ciclo en que el envío dio HTTP 200, y descarga si la
+  versión publicada es mayor que la suya y distinta de la última que resultó
+  inválida.
+- La descarga usa los comandos HTTP del módem (`AT+HTTPACTION=0` y
+  `AT+HTTPREAD`) en bloques de 1024 B. En LTE el límite es el UART, ~7,3–7,6
+  KB/s.
+- Dos slots de aplicación (`ota_0` y `ota_1`, 1984 KB cada uno) con la
+  partición `nvs` en la misma dirección y tamaño que hoy (0x9000, 0x6000), así
+  que `seq` se conserva.
+- Rollback activado: la versión nueva se confirma tras guardar en la microSD y
+  antes de dormir, solo si su envío dio HTTP 200. Si no, el nodo vuelve a la
+  anterior. Si ese ciclo no tiene red, se revierte también un firmware bueno
+  (asumido).
+
+**Qué implica integrarla en `main`:**
+
+- La tabla de particiones y el bootloader nuevos se graban **por cable antes
+  de desplegar**. Un nodo desplegado con la tabla actual no podrá recibir
+  nunca una OTA, así que la decisión hay que tomarla antes de grabar los nodos
+  del despliegue.
+- Cambia la fila \"Partition Table\" de la tabla de menuconfig (hoy \"No
+  cambiar\") y se activa el rollback. Nunca activar *anti-rollback* ni nada
+  de *Security features*: queman eFuses.
+- Solo tiene sentido para los dos gateways (los nodos hijo no llevan SIM).
+- **Nunca `idf.py erase-flash` en un nodo desplegado**: reiniciaría `seq` y la
+  versión nueva no se confirmaría.
+
+**Pendiente antes de poder desplegarla:**
+
+- Seguridad: HTTP sin TLS ni firma; `esp_ota_end` solo comprueba integridad.
+- Corte de alimentación a mitad de la descarga: sin probar.
+- Servidor definitivo (la prueba usó uno de pruebas).
+- Alternativa sin decidir: cambiar parámetros (`PERIODO_CICLO_S`,
+  `PANTALLA_ENCENDIDA_S`, `PERIODO_GNSS_S`, `PERIODO_NTP_S`) en remoto con un
+  campo en la respuesta del servidor, en lugar de un firmware nuevo.
+
 ## Conectar la placa al ordenador (una vez por PC)
 
 El ESP32 no habla USB directamente: entre el USB-C y el ESP32 hay un chip
@@ -692,7 +751,7 @@ Configuration Editor\" de la extensión ESP-IDF). Se navega con las flechas,
 | Opción (ruta en menuconfig) | Valor | Por qué |
 |---|---|---|
 | Serial flasher config → Flash size | **4 MB** | Es la flash real del ESP32-WROVER-B (T-SIM7000G). La unidad `9441F4` de la T-SIM7600G (WROVER-E) tiene 16 MB: el firmware se compila para 4 MB y ESP-IDF avisa al arrancar, sin efecto. Con 2 MB el firmware funciona, pero ESP-IDF avisa al arrancar y solo usa la mitad |
-| Partition Table | **No cambiar** | Si se mueve la partición `nvs`, el nodo pierde el contador `seq` |
+| Partition Table | **No cambiar** | Si se mueve la partición `nvs`, el nodo pierde el contador `seq`. La rama `ota-prueba` la cambia para la OTA (ver \"Actualización remota del firmware (OTA)\") |
 | Component config → Hardware Settings → Chip revision → Minimum Supported ESP32 Revision | **Rev v0.0** (por defecto) | Hay placas con chips de revisión antigua (v1.0) y moderna (v3.1). Con el mínimo en v0.0 el firmware arranca en todas; con un mínimo mayor que el del chip (p. ej. v3.0 en una placa v1.0), el bootloader se niega a arrancar (`Image requires chip rev >= v3.0`) |
 | Component config → ESP PSRAM → Support for external, SPI-connected RAM | **Desactivada** (por defecto) | El firmware no necesita la RAM externa. Pendiente de decisión definitiva |
 | Component config → FAT Filesystem support → Long filename support | **Activada** (cualquier modo salvo \"No long filenames\") | Los archivos de la SD tienen nombres largos (`125010_2026-09-29.csv`). Sin esto no se pueden crear |
@@ -733,6 +792,10 @@ no escribe nada en el RTC al arrancar, las medidas salen con `rtc` = 9 y
   lectura después de conectarlo no es fiable.
 - Transmisión: sin seguridad (HTTP sin clave ni cifrado) y el reenvío de
   lo que falle no está hecho.
+- Sin actualización remota en `main`: cada cambio de firmware exige grabar por
+  cable. La OTA está probada en la rama `ota-prueba` (ver \"Actualización
+  remota del firmware (OTA)\"). Un nodo grabado con la tabla de particiones
+  actual no podrá recibirla nunca.
 - La T-SIM7000G se registra en GSM donde no hay LTE-M (todos los sitios
   probados), con picos de 2 A. La T-SIM7600G se registró en LTE en el banco;
   en 2G o 3G, la activación del contexto (`AT+CGACT`) no se ha probado.
